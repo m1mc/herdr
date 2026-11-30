@@ -218,12 +218,49 @@ struct RootshellUpdateManifest {
     release: UpdateManifest,
 }
 
+/// Installed Rootshell build ID: `0.1.17`, or `0.1.17-dev` for a local build that
+/// precedes the `0.1.17` release.
+#[derive(Debug)]
+struct RootshellBuild {
+    version: Version,
+    prerelease: bool,
+}
+
+impl RootshellBuild {
+    fn parse(build_id: &str) -> Option<Self> {
+        let (version, prerelease) = match build_id.split_once('-') {
+            Some((version, label)) if !label.is_empty() => (version, true),
+            Some(_) => return None,
+            None => (build_id, false),
+        };
+        Some(Self {
+            version: Version::parse(version)?,
+            prerelease,
+        })
+    }
+
+    fn is_older_than(&self, release: &Version) -> bool {
+        self.version < *release || (self.prerelease && self.version == *release)
+    }
+}
+
 fn release_info_from_rootshell_manifest(
     manifest: &RootshellUpdateManifest,
-    current: &Version,
+    installed: &RootshellBuild,
 ) -> Result<Option<ReleaseInfo>, String> {
     let base = Version::parse(&manifest.base_version).ok_or("invalid Rootshell base version")?;
-    let mut release = release_info_from_manifest_at_version(&manifest.release, current, false)?;
+    let latest = Version::parse(&manifest.release.version).ok_or_else(|| {
+        format!(
+            "invalid version in update manifest: {}",
+            manifest.release.version
+        )
+    })?;
+    if !installed.is_older_than(&latest) {
+        return Ok(None);
+    }
+    // The build ordering above already decided; skip the plain version gate.
+    let mut release =
+        release_info_from_manifest_at_version(&manifest.release, &installed.version, true)?;
     if let Some(release) = &mut release {
         // Update installation and handoff verify the complete binary version string.
         release.identity = format!("{base}-rootshell.{}", release.version);
@@ -515,13 +552,25 @@ fn rootshell_updates_compare_fork_versions_and_require_checksums() {
         base_version: "0.9.0".into(),
         release: manifest,
     };
-    assert_eq!(
-        release_info_from_rootshell_manifest(&fork, &old)
+    let offers_update = |build_id: &str| {
+        let installed = RootshellBuild::parse(build_id).expect("build id");
+        release_info_from_rootshell_manifest(&fork, &installed)
             .expect("valid manifest")
-            .expect("update")
-            .label(),
-        "0.9.0-rootshell.0.1.1"
+            .map(|release| release.label().to_string())
+    };
+    assert_eq!(
+        offers_update("0.1.0").as_deref(),
+        Some("0.9.0-rootshell.0.1.1")
     );
+    // A local build of the released version precedes it; a newer one does not.
+    assert_eq!(
+        offers_update("0.1.1-dev").as_deref(),
+        Some("0.9.0-rootshell.0.1.1")
+    );
+    assert_eq!(offers_update("0.1.1"), None);
+    assert_eq!(offers_update("0.1.2-dev"), None);
+    assert!(RootshellBuild::parse("0.1.1-").is_none());
+    assert!(RootshellBuild::parse("dev").is_none());
 }
 
 fn preview_display_version(base_version: &str, build_id: &str) -> String {
@@ -618,13 +667,13 @@ fn first_windows_stable_is_pending(
 fn check_latest() -> Result<Option<ReleaseInfo>, String> {
     // Fork identity is compiled into the binary, independent of shared user configuration.
     if crate::build_info::channel() == "rootshell" {
-        let current = crate::build_info::build_id()
-            .and_then(Version::parse)
+        let installed = crate::build_info::build_id()
+            .and_then(RootshellBuild::parse)
             .ok_or("invalid Rootshell build version")?;
         let manifest = fetch_json_manifest::<RootshellUpdateManifest>(
             "https://github.com/m1mc/herdr/releases/download/rootshell-channel/rootshell.json",
         )?;
-        return release_info_from_rootshell_manifest(&manifest, &current);
+        return release_info_from_rootshell_manifest(&manifest, &installed);
     }
     let channel = UpdateChannel::configured();
     if channel == UpdateChannel::Preview {
