@@ -42,6 +42,8 @@ pub(super) struct ClientState {
     pub(super) host_theme_updates: Vec<crate::protocol::ClientHostThemeUpdate>,
     pub(super) direct_mouse_capture_preference: bool,
     pub(super) shell_mouse_capture_preference: bool,
+    /// The host terminal opens links itself because this host cannot show them to the user.
+    pub(super) host_terminal_opens_urls: bool,
     pub(super) direct_keyboard_protocol: crate::terminal_modes::DirectHostKeyboardState,
     pub(super) pane_keyboard_report_all: bool,
     pub(super) keyboard_report_all_active: bool,
@@ -111,6 +113,7 @@ impl ClientState {
             host_theme_updates: Vec::new(),
             direct_mouse_capture_preference: false,
             shell_mouse_capture_preference: false,
+            host_terminal_opens_urls: false,
             direct_keyboard_protocol: Default::default(),
             pane_keyboard_report_all: false,
             keyboard_report_all_active: false,
@@ -567,11 +570,11 @@ impl ClientState {
         } = frame_data.into();
         if self.shell.is_some()
             && self.shell_mouse_capture_preference
-            && !crate::platform::host_terminal_must_open_urls()
+            && !self.host_terminal_opens_urls
         {
             // Keep link metadata in the shell; omit host destinations while Herdr owns clicks.
-            // A display-less SSH client cannot open URLs itself, so it keeps the OSC 8
-            // destinations and lets the host terminal (e.g. Rootshell) open them.
+            // A client whose terminal is on another device cannot show URLs it opens here, so
+            // it keeps the OSC 8 destinations and lets the host terminal (e.g. Rootshell) open them.
             frame_data.hyperlinks.clear();
         }
         let frame_data = if self.draw_host_cursor {

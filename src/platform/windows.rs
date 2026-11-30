@@ -2802,9 +2802,10 @@ fn read_clipboard_unicode_text() -> Option<String> {
     None
 }
 
-/// Opening URLs is handled locally on this platform.
+/// True when the user's terminal is remote: its session has no desktop to open
+/// URLs on, so the host terminal opens links itself.
 pub fn host_terminal_must_open_urls() -> bool {
-    false
+    super::user_terminal_is_remote()
 }
 
 pub fn open_url(url: &str) -> std::io::Result<Option<std::process::Child>> {

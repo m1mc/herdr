@@ -657,9 +657,10 @@ pub fn clipboard_text_matches(_bytes: &[u8]) -> Option<bool> {
     None
 }
 
-/// Opening URLs is handled locally on this platform.
+/// True when the user's terminal is remote: `open` would show the URL on this Mac's
+/// desktop rather than on the user's device, so the host terminal opens links itself.
 pub fn host_terminal_must_open_urls() -> bool {
-    false
+    super::user_terminal_is_remote()
 }
 
 pub fn open_url(url: &str) -> std::io::Result<Option<std::process::Child>> {

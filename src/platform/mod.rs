@@ -307,6 +307,23 @@ pub fn detach_server_daemon_command(command: &mut std::process::Command) {
     }
 }
 
+/// True when the user's terminal runs on another device: an SSH session, or Rootshell, which
+/// also connects over mosh without SSH variables. The user's screen then belongs to that
+/// terminal rather than to this host.
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+fn user_terminal_is_remote() -> bool {
+    let set = |key: &str| std::env::var_os(key).is_some_and(|value| !value.is_empty());
+    [
+        "SSH_CONNECTION",
+        "SSH_TTY",
+        "SSH_CLIENT",
+        "LC_ROOTSHELL_PANE",
+    ]
+    .into_iter()
+    .any(set)
+        || std::env::var_os("LC_TERMINAL").is_some_and(|value| value == "rootshell")
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub fn current_process_is_detached_server_daemon() -> bool {
     unsafe { libc::getsid(0) == libc::getpid() }

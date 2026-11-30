@@ -863,7 +863,10 @@ fn styled_client_composition_preserves_pane_hyperlinks() {
         "https://example.test",
         "obsidian://open?vault=meta&file=note.md",
     ] {
-        for draw_host_cursor in [false, true] {
+        for (draw_host_cursor, host_opens_urls) in [false, true]
+            .into_iter()
+            .flat_map(|cursor| [(cursor, false), (cursor, true)])
+        {
             let mut state =
                 ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
             state.set_snapshot(Box::new(snapshot()));
@@ -889,6 +892,7 @@ fn styled_client_composition_preserves_pane_hyperlinks() {
             let y = hit.inner_rect.y;
             let mut client = crate::client::state::ClientState::test_new();
             client.draw_host_cursor = draw_host_cursor;
+            client.host_terminal_opens_urls = host_opens_urls;
             let mut terminal = crate::ghostty::Terminal::new(106, 20, 0).unwrap();
             for (phase, (capture, repaint)) in [
                 (false, false),
@@ -924,8 +928,8 @@ fn styled_client_composition_preserves_pane_hyperlinks() {
                 terminal.write(&output);
                 assert_eq!(
                     terminal.viewport_hyperlink_uri(x, u32::from(y)).unwrap(),
-                    (!capture).then_some(uri.to_owned()),
-                    "host link ownership must follow configured capture for {uri}, phase={phase}, drawn_cursor={draw_host_cursor}"
+                    (!capture || host_opens_urls).then_some(uri.to_owned()),
+                    "host link ownership must follow configured capture for {uri}, phase={phase}, drawn_cursor={draw_host_cursor}, host_opens_urls={host_opens_urls}"
                 );
                 let (_, label) = terminal.screen_cell(x, u32::from(y)).unwrap();
                 assert_eq!(label, expected.chars().map(u32::from).collect::<Vec<_>>());

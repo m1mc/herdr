@@ -871,16 +871,16 @@ pub fn clipboard_text_matches(_bytes: &[u8]) -> Option<bool> {
     None
 }
 
-/// True when a client launched over SSH has no display to open URLs on, so the
+/// True when a remote user's terminal has no display here to open URLs on, so the
 /// host terminal must receive OSC 8 hyperlink destinations and open links itself.
 pub fn host_terminal_must_open_urls() -> bool {
-    static MUST_DELEGATE: OnceLock<bool> = OnceLock::new();
-    *MUST_DELEGATE.get_or_init(|| {
-        let set = |key: &str| std::env::var_os(key).is_some_and(|value| !value.is_empty());
-        let over_ssh = set("SSH_CONNECTION") || set("SSH_TTY") || set("SSH_CLIENT");
-        let has_display = set("DISPLAY") || set("WAYLAND_DISPLAY");
-        delegates_url_open(over_ssh, has_display, running_inside_wsl())
-    })
+    let set = |key: &str| std::env::var_os(key).is_some_and(|value| !value.is_empty());
+    let has_display = set("DISPLAY") || set("WAYLAND_DISPLAY");
+    delegates_url_open(
+        super::user_terminal_is_remote(),
+        has_display,
+        running_inside_wsl(),
+    )
 }
 
 fn delegates_url_open(over_ssh: bool, has_display: bool, inside_wsl: bool) -> bool {
