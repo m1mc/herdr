@@ -215,6 +215,32 @@ fn terminal_notification_state() -> (ClientShellState, ClientEndpointId) {
 }
 
 #[test]
+fn hybrid_delivery_adds_a_herdr_toast_only_when_a_focused_terminal_hides_its_own() {
+    use crate::config::ToastDelivery::{Hybrid, Terminal};
+    for (delivery, hidden, focused, herdr_toast) in [
+        (Hybrid, true, Some(true), true),
+        (Hybrid, true, None, true),
+        (Hybrid, true, Some(false), false),
+        (Hybrid, false, Some(true), false),
+        // Terminal delivery stays terminal-only even when the terminal hides its toast.
+        (Terminal, true, Some(true), false),
+        (Terminal, true, None, false),
+    ] {
+        let (mut state, remote) = terminal_notification_state();
+        state.config.toast_delivery = delivery;
+        state.terminal_toast_hidden_while_focused = hidden;
+        state.outer_focused = focused;
+        // The raising pane is on an endpoint the user is not looking at.
+        terminal_notification(&mut state, &remote);
+        assert_eq!(
+            state.visible_notification.is_some(),
+            herdr_toast,
+            "delivery={delivery:?} hidden={hidden} focused={focused:?}"
+        );
+    }
+}
+
+#[test]
 fn terminal_notification_click_token_returns_to_the_raising_pane_once() {
     let (mut state, remote) = terminal_notification_state();
     for endpoint_id in [ClientEndpointId::Local, remote.clone()] {

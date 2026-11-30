@@ -43,6 +43,7 @@ impl ConfigEdit<'_> {
                     super::ToastDelivery::Off => "\"off\"",
                     super::ToastDelivery::Herdr => "\"herdr\"",
                     super::ToastDelivery::Terminal => "\"terminal\"",
+                    super::ToastDelivery::Hybrid => "\"hybrid\"",
                     super::ToastDelivery::System => "\"system\"",
                     super::ToastDelivery::All => "\"all\"",
                 };
@@ -128,6 +129,18 @@ mod tests {
         let config: super::super::Config = toml::from_str(&updated_false).expect("valid config");
         assert!(!config.ui.hide_offline_hosts);
         assert_eq!(config.ui.sidebar_width, 32);
+    }
+
+    #[test]
+    fn config_edit_toast_delivery_round_trips_every_delivery() {
+        use super::super::ToastDelivery::{All, Herdr, Hybrid, Off, System, Terminal};
+        let initial = "[ui.toast]\nenabled = false\n";
+        for delivery in [Off, Herdr, Terminal, Hybrid, System, All] {
+            let updated = ConfigEdit::ToastDelivery(delivery).apply(initial);
+            let config: super::super::Config = toml::from_str(&updated).expect("valid config");
+            assert_eq!(config.ui.toast.delivery, delivery, "{updated}");
+            assert!(!updated.contains("enabled"), "{updated}");
+        }
     }
 
     #[test]

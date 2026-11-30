@@ -234,10 +234,18 @@ impl ClientShellState {
                 repaint = true;
             }
 
-            let show_herdr = self.config.toast_delivery.includes_herdr()
-                && (!target_active || pending.event.kind == SemanticNotificationKind::Custom);
             let show_terminal =
                 self.config.toast_delivery.includes_terminal() && !suppress_external;
+            // Terminals drop their own toast while focused, which would leave only the
+            // sound for a pane the user is not looking at.
+            let terminal_toast_unseen = show_terminal
+                && self.config.toast_delivery.includes_herdr_fallback()
+                && !target_active
+                && self.terminal_toast_hidden_while_focused
+                && self.outer_focused != Some(false);
+            let show_herdr = (self.config.toast_delivery.includes_herdr()
+                && (!target_active || pending.event.kind == SemanticNotificationKind::Custom))
+                || terminal_toast_unseen;
             let show_system = self.config.toast_delivery.includes_system() && !suppress_external;
 
             let notification_target = (show_terminal || show_system)
@@ -338,6 +346,10 @@ impl ClientShellState {
             return ClientShellInput::default();
         };
         self.activate_system_notification(activation.target)
+    }
+
+    pub(crate) fn set_terminal_toast_hidden_while_focused(&mut self, hidden: bool) {
+        self.terminal_toast_hidden_while_focused = hidden;
     }
 
     /// Channels that cannot report a click (a terminal's own OSC 9 toast, a Rootshell

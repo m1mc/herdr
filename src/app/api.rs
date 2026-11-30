@@ -1325,9 +1325,9 @@ impl App {
                     NotificationShowReason::Shown
                 }
             }
-            crate::config::ToastDelivery::Terminal | crate::config::ToastDelivery::System => {
-                NotificationShowReason::NoForegroundClient
-            }
+            crate::config::ToastDelivery::Terminal
+            | crate::config::ToastDelivery::Hybrid
+            | crate::config::ToastDelivery::System => NotificationShowReason::NoForegroundClient,
         };
 
         responses::encode_success(

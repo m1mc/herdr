@@ -17,13 +17,35 @@ fn indicator_index(style: crate::config::StatusIndicatorStyle) -> usize {
     usize::from(style == crate::config::StatusIndicatorStyle::Symbols)
 }
 
+/// Labels for the toast delivery choices, in `toast_index` order.
+pub(super) const TOAST_CHOICES: [&str; 6] = [
+    "off",
+    "inside herdr",
+    "via terminal",
+    "hybrid",
+    "via system",
+    "all",
+];
+
 fn toast_index(delivery: crate::config::ToastDelivery) -> usize {
     match delivery {
         crate::config::ToastDelivery::Off => 0,
         crate::config::ToastDelivery::Herdr => 1,
         crate::config::ToastDelivery::Terminal => 2,
-        crate::config::ToastDelivery::System => 3,
-        crate::config::ToastDelivery::All => 4,
+        crate::config::ToastDelivery::Hybrid => 3,
+        crate::config::ToastDelivery::System => 4,
+        crate::config::ToastDelivery::All => 5,
+    }
+}
+
+fn toast_delivery_at(index: usize) -> crate::config::ToastDelivery {
+    match index {
+        0 => crate::config::ToastDelivery::Off,
+        1 => crate::config::ToastDelivery::Herdr,
+        2 => crate::config::ToastDelivery::Terminal,
+        3 => crate::config::ToastDelivery::Hybrid,
+        4 => crate::config::ToastDelivery::System,
+        _ => crate::config::ToastDelivery::All,
     }
 }
 
@@ -107,7 +129,8 @@ impl ClientShellState {
             Some(ClientShellOverlay::Settings(settings)) => match settings.section {
                 ClientSettingsSection::Theme => crate::config::THEME_NAMES.len(),
                 ClientSettingsSection::Indicators | ClientSettingsSection::OfflineHosts => 2,
-                ClientSettingsSection::Sound | ClientSettingsSection::Toast => 4,
+                ClientSettingsSection::Sound => 4,
+                ClientSettingsSection::Toast => TOAST_CHOICES.len(),
                 ClientSettingsSection::Integrations => settings.integrations.len(),
             },
             _ => 0,
@@ -229,15 +252,8 @@ impl ClientShellState {
                 );
             }
             ClientSettingsSection::Toast => {
-                let delivery = match selected {
-                    0 => crate::config::ToastDelivery::Off,
-                    1 => crate::config::ToastDelivery::Herdr,
-                    2 => crate::config::ToastDelivery::Terminal,
-                    3 => crate::config::ToastDelivery::System,
-                    _ => crate::config::ToastDelivery::All,
-                };
                 self.save_settings_edit(
-                    crate::config::ConfigEdit::ToastDelivery(delivery),
+                    crate::config::ConfigEdit::ToastDelivery(toast_delivery_at(selected)),
                     outcome,
                 );
             }
@@ -421,5 +437,17 @@ impl ClientShellState {
             return true;
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod toast_choice_tests {
+    use super::{toast_delivery_at, toast_index, TOAST_CHOICES};
+
+    #[test]
+    fn every_toast_choice_maps_to_one_delivery_and_back() {
+        for index in 0..TOAST_CHOICES.len() {
+            assert_eq!(toast_index(toast_delivery_at(index)), index);
+        }
     }
 }

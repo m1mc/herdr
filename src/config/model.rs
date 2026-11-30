@@ -65,6 +65,8 @@ pub enum ToastDelivery {
     Off,
     Herdr,
     Terminal,
+    /// Terminal notifications, plus an in-app toast when the focused terminal hides its own.
+    Hybrid,
     System,
     All,
 }
@@ -75,7 +77,13 @@ impl ToastDelivery {
     }
 
     pub fn includes_terminal(self) -> bool {
-        matches!(self, Self::Terminal | Self::All)
+        matches!(self, Self::Terminal | Self::Hybrid | Self::All)
+    }
+
+    /// Shows an in-app toast for a pane out of view while a focused terminal hides its
+    /// own notification.
+    pub fn includes_herdr_fallback(self) -> bool {
+        matches!(self, Self::Hybrid)
     }
 
     pub fn includes_system(self) -> bool {

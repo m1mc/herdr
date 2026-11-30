@@ -188,7 +188,7 @@ pub(super) fn render_settings_overlay(
                 content,
                 "notification popups",
                 "choose where background popup notifications should appear",
-                &["off", "inside herdr", "via terminal", "via system", "all"],
+                &super::settings::TOAST_CHOICES,
                 settings.selected,
                 palette,
                 &mut choice_hits,

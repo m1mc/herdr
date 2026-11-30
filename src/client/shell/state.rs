@@ -964,6 +964,9 @@ pub(crate) struct ClientShellState {
     pub(super) queued_notifications: VecDeque<ClientVisibleNotification>,
     pub(super) notification_activations: VecDeque<ClientNotificationActivation>,
     pub(super) focus_armed_activation: Option<ClientSystemNotificationTarget>,
+    /// The terminal toast is not shown while the terminal has focus (an OSC 9 toast, a
+    /// Rootshell push), so a focused herdr also shows its own toast for unseen panes.
+    pub(super) terminal_toast_hidden_while_focused: bool,
     pub(super) endpoint_notice_seen: HashSet<ClientEndpointNoticeKey>,
     pub(super) visible_endpoint_notice: Option<ClientVisibleEndpointNotice>,
     pub(super) outer_focused: Option<bool>,
@@ -1136,6 +1139,7 @@ impl ClientShellState {
             queued_notifications: VecDeque::new(),
             notification_activations: VecDeque::new(),
             focus_armed_activation: None,
+            terminal_toast_hidden_while_focused: false,
             endpoint_notice_seen: HashSet::new(),
             visible_endpoint_notice: None,
             outer_focused: None,

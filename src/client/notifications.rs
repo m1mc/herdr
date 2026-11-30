@@ -149,6 +149,37 @@ fn terminal_notification_route(context: TerminalNotificationContext) -> Terminal
     }
 }
 
+fn current_notification_context(
+    has_target: bool,
+    is_ssh_or_remote: bool,
+) -> TerminalNotificationContext {
+    TerminalNotificationContext {
+        has_target,
+        terminal_reports_clicks: crate::terminal_notify::backend_reports_activation(),
+        terminal_shows_notifications: crate::terminal_notify::detect_backend().is_some(),
+        remote: is_ssh_or_remote,
+        desktop_reports_clicks: crate::platform::clickable_desktop_notifications_available(),
+        rootshell: is_ssh_or_remote && rootshell_session(),
+    }
+}
+
+/// Whether this client's targeted terminal toast stays hidden while the terminal has
+/// focus: terminals drop their own OSC 9 toast for a focused window, and iOS shows no
+/// push banner for the foreground Rootshell app.
+pub(super) fn terminal_toast_hidden_while_focused() -> bool {
+    route_hidden_while_focused(terminal_notification_route(current_notification_context(
+        true,
+        super::is_remote_or_ssh_session(),
+    )))
+}
+
+fn route_hidden_while_focused(route: TerminalNotificationRoute) -> bool {
+    matches!(
+        route,
+        TerminalNotificationRoute::Terminal | TerminalNotificationRoute::Rootshell
+    )
+}
+
 /// The pane a Rootshell push may route to: only the local server's panes are
 /// reachable through the socket rootshell-notify is given.
 fn rootshell_route_pane(activation: &shell::ClientNotificationActivation) -> Option<String> {
@@ -220,16 +251,10 @@ pub(super) fn handle_shell_notification_effects(
                 body,
                 activation,
             } => {
-                let route = terminal_notification_route(TerminalNotificationContext {
-                    has_target: activation.is_some(),
-                    terminal_reports_clicks: crate::terminal_notify::backend_reports_activation(),
-                    terminal_shows_notifications: crate::terminal_notify::detect_backend()
-                        .is_some(),
-                    remote: is_ssh_or_remote,
-                    desktop_reports_clicks:
-                        crate::platform::clickable_desktop_notifications_available(),
-                    rootshell: is_ssh_or_remote && rootshell_session(),
-                });
+                let route = terminal_notification_route(current_notification_context(
+                    activation.is_some(),
+                    is_ssh_or_remote,
+                ));
                 match route {
                     TerminalNotificationRoute::ReportingTerminal => {
                         if let Err(err) = crate::terminal_notify::show_notification_with_activation(
@@ -482,8 +507,8 @@ mod tests {
 #[cfg(test)]
 mod route_tests {
     use super::{
-        rootshell_route_pane, terminal_notification_route, TerminalNotificationContext as Context,
-        TerminalNotificationRoute as Route,
+        rootshell_route_pane, route_hidden_while_focused, terminal_notification_route,
+        TerminalNotificationContext as Context, TerminalNotificationRoute as Route,
     };
     use crate::client::endpoint::{ClientEndpointId, ProfileId};
     use crate::client::shell::{ClientNotificationActivation, ClientSystemNotificationTarget};
@@ -504,6 +529,15 @@ mod route_tests {
         );
         let remote = ClientEndpointId::Ssh(ProfileId::generate());
         assert_eq!(rootshell_route_pane(&activation(remote)), None);
+    }
+
+    #[test]
+    fn only_channels_hidden_by_a_focused_terminal_need_a_herdr_toast() {
+        assert!(route_hidden_while_focused(Route::Terminal));
+        assert!(route_hidden_while_focused(Route::Rootshell));
+        // kitty and desktop notifiers show their toast whether or not the terminal has focus.
+        assert!(!route_hidden_while_focused(Route::ReportingTerminal));
+        assert!(!route_hidden_while_focused(Route::Desktop));
     }
 
     fn targeted() -> Context {

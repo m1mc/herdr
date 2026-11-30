@@ -1130,11 +1130,12 @@
           "key": "ui.toast.delivery",
           "type": "enum",
           "default": "\"off\"",
-          "description": "Popup notification delivery. off disables popups, herdr shows in-app toasts, terminal asks the outer terminal for a desktop notification, system asks the OS notification service directly, and all enables every channel.",
+          "description": "Popup notification delivery. off disables popups, herdr shows in-app toasts, terminal asks the outer terminal for a desktop notification, hybrid does the same and also shows an in-app toast for a pane out of view while the focused terminal hides its own notification, system asks the OS notification service directly, and all enables every channel.",
           "values": [
             "off",
             "herdr",
             "terminal",
+            "hybrid",
             "system",
             "all"
           ]
